@@ -1,72 +1,58 @@
-import ctypes
-
-
 class Dict:
     def __init__(self):
-        self._length = 0
-        self._capacity = 1
-        self._keys = self._make_array(self._capacity)
-        self._values = self._make_array(self._capacity)
+        self._pairs = [] # пары
+        self._table = [[], [], [], []] # список пар
     
     def __len__(self):
-        return self._length
+        return len(self._pairs)
+    
+    def _bucket(self, key):
+        index = hash(key) % len(self._table)
+        return self._table[index]
+    
+    def _find(self, key):
+        for pair in self._bucket(key):
+            if pair[0] == key:
+                return pair
+        return None
     
     def __getitem__(self, key):
-        index = self._find_index(key)
-        if index == -1:
+        pair = self._find(key)
+        if pair is None:
             raise KeyError(key)
-        return self._values[index]
+        return pair[1]
     
     def __setitem__(self, key, value):
-        index = self._find_index(key)
-        
-        if index != -1:
-            self._values[index] = value
+        pair = self._find(key)
+        if pair is not None:
+            pair[1] = value
             return
         
-        if self._length == self._capacity:
-            self._resize(2 * self._capacity)
+        if len(self) == len(self._table):
+            self._resize(2 * len(self._table))
         
-        self._keys[self._length] = key
-        self._values[self._length] = value
-        self._length += 1
-    
+        pair = [key, value]
+        self._pairs.append(pair)
+        self._bucket(key).append(pair)
+
     def __contains__(self, key):
-        return self._find_index(key) != -1
-    
-    def _find_index(self, key):
-        for i in range(self._length):
-            if self._keys[i] == key:
-                return i
-        return -1
+        return self._find(key) is not None
     
     def _resize(self, new_capacity):
-        new_keys = self._make_array(new_capacity)
-        new_values = self._make_array(new_capacity)
-        
-        for i in range(self._length):
-            new_keys[i] = self._keys[i]
-            new_values[i] = self._values[i]
-        
-        self._keys = new_keys
-        self._values = new_values
-        self._capacity = new_capacity
-    
-    @staticmethod
-    def _make_array(capacity):
-        return (capacity * ctypes.py_object)()
+        self._table = []
+        for i in range(new_capacity):
+            self._table.append([])
+        for pair in self._pairs:
+            self._bucket(pair[0]).append(pair)
     
     def __repr__(self):
-        items = [
-            f"{self._keys[i]}: {self._values[i]}"
-            for i in range(self._length)
-        ]
+        items = [f"{key}: {value}" for key, value in self.items()]
         return "{" + ", ".join(items) + "}"
     
     def __iter__(self):
-        for i in range(self._length):
-            yield self._keys[i]
+        for pair in self._pairs:
+            yield pair[0]
     
     def items(self):
-        for i in range(self._length):
-            yield self._keys[i], self._values[i]
+        for key, value in self._pairs:
+            yield key, value
